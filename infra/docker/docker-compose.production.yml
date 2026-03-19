@@ -1,0 +1,241 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ciclo_plus_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ciclo_plus_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api-core:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/api-core"
+    restart: unless-stopped
+    environment:
+      PORT: ${API_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS}
+      API_TRUST_PROXY: ${API_TRUST_PROXY}
+      API_RATE_LIMIT_WINDOW_MS: ${API_RATE_LIMIT_WINDOW_MS}
+      API_RATE_LIMIT_MAX: ${API_RATE_LIMIT_MAX}
+      API_LOG_REQUESTS: ${API_LOG_REQUESTS}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:${API_PORT}/api/health/live >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker-events:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/worker-events"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      WORKER_NAME: ${WORKER_NAME}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS}
+      WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE}
+      WORKER_ALERT_THRESHOLD_HOURS: ${WORKER_ALERT_THRESHOLD_HOURS}
+      WORKER_HEALTH_PORT: ${WORKER_HEALTH_PORT}
+      WORKER_WEBHOOK_URL: ${WORKER_WEBHOOK_URL}
+      WORKER_WEBHOOK_TOKEN: ${WORKER_WEBHOOK_TOKEN}
+      WORKER_NOTIFY_MAX_ATTEMPTS: ${WORKER_NOTIFY_MAX_ATTEMPTS}
+      WORKER_NOTIFY_BACKOFF_MS: ${WORKER_NOTIFY_BACKOFF_MS}
+      WORKER_CHECKPOINT_FILE: ${WORKER_CHECKPOINT_FILE}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:${WORKER_HEALTH_PORT}/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  web-franqueadora:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-franqueadora"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_FRANQUEADORA_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-franquia:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-franquia"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_FRANQUIA_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-fornecedor:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-fornecedor"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_FORNECEDOR_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-produtor:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-produtor"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_PRODUTOR_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-tecnico:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-tecnico"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_TECNICO_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-logistica:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-logistica"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_LOGISTICA_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  web-cliente:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.workspace
+      args:
+        APP_NAME: "@ciclo-plus/web-cliente"
+    restart: unless-stopped
+    environment:
+      PORT: ${PORTAL_CLIENTE_PORT}
+      API_BASE_URL: http://api-core:${API_PORT}/api
+      PORTAL_SECURE_COOKIES: ${PORTAL_SECURE_COOKIES}
+      PORTAL_SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      PORTAL_PUBLIC_URLS_JSON: ${PORTAL_PUBLIC_URLS_JSON}
+      NODE_ENV: ${NODE_ENV}
+    depends_on:
+      api-core:
+        condition: service_healthy
+
+  gateway:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api-core:
+        condition: service_healthy
+      web-franqueadora:
+        condition: service_started
+      web-franquia:
+        condition: service_started
+      web-fornecedor:
+        condition: service_started
+      web-produtor:
+        condition: service_started
+      web-tecnico:
+        condition: service_started
+      web-logistica:
+        condition: service_started
+      web-cliente:
+        condition: service_started
+    ports:
+      - "${GATEWAY_PORT}:80"
+    volumes:
+      - ./nginx/fullstack.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  ciclo_plus_postgres_data:
+  ciclo_plus_redis_data:

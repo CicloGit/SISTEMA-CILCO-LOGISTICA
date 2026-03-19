@@ -1,0 +1,946 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CompanyType {
+  FRANQUEADORA
+  FRANQUIA
+  FORNECEDOR
+  PRODUTOR
+  TECNICO
+  LOGISTICA
+  CLIENTE
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  FRANCHISE_MANAGER
+  FRANCHISE_OPERATOR
+  SUPPLIER_OPERATOR
+  PRODUCER_OPERATOR
+  TECHNICIAN
+  LOGISTICS_OPERATOR
+  CUSTOMER
+}
+
+enum SalesChannel {
+  ONLINE
+  OFFLINE
+}
+
+enum OrderStatus {
+  CREATED
+  ROUTED
+  CONFIRMED
+  CANCELLED
+}
+
+enum CurrencyCode {
+  BRL
+  USD
+}
+
+enum ParticipationRole {
+  FRANCHISE_TERRITORIAL
+  PLATFORM_ORCHESTRATION
+  SUPPLY_ORIGIN
+}
+
+enum DocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReceiptStatus {
+  PENDING
+  VALIDATED
+  REJECTED
+}
+
+enum PickingStatus {
+  CREATED
+  RESERVED
+  RELEASED
+  COMPLETED
+  CANCELLED
+}
+
+enum DispatchStatus {
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum WithdrawalStatus {
+  READY
+  WITHDRAWN
+  CANCELLED
+}
+
+enum InventoryMovementType {
+  RECEIPT_IN
+  PICKING_RESERVE
+  PICKING_RELEASE
+  DISPATCH_OUT
+  WITHDRAWAL_OUT
+}
+
+enum SupplyOriginType {
+  SUPPLIER
+  PRODUCER
+}
+
+enum SupplyRequestStatus {
+  REQUESTED
+  ACCEPTED
+  REJECTED
+  FULFILLED
+  CANCELLED
+}
+
+enum TripStatus {
+  PLANNED
+  IN_TRANSIT
+  COMPLETED
+  CANCELLED
+}
+
+enum TrackingEventType {
+  CHECK_IN
+  POSITION_UPDATE
+  DELIVERY_CONFIRMED
+  OCCURRENCE
+}
+
+enum ProducerProfileStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum TechnicalVisitStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ContractType {
+  SUPPLY
+  PRODUCTION
+  SERVICE
+  TECHNICAL
+}
+
+enum ContractStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  TERMINATED
+  EXPIRED
+  REJECTED
+}
+
+enum DivergenceSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum DivergenceStatus {
+  OPEN
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  RESOLVED
+}
+
+enum ApprovalEntityType {
+  CONTRACT
+  DIVERGENCE
+  RECEIPT
+  DISPATCH
+  WITHDRAWAL
+  SUPPLY_REQUEST
+  TECHNICAL_VISIT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum OperationalRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum OperationalEventStatus {
+  RECORDED
+  EVIDENCE_PENDING
+  READY
+  SETTLED
+  CANCELLED
+}
+
+enum EvidenceType {
+  PHOTO
+  DOCUMENT
+  SIGNATURE
+  GPS
+  SENSOR
+  CHECKLIST
+  OTHER
+}
+
+enum SettlementStatus {
+  PENDING
+  RETAINED
+  PARTIALLY_RELEASED
+  RELEASED
+  CANCELLED
+}
+
+enum CommissionStatus {
+  PENDING
+  RETAINED
+  RELEASED
+  CANCELLED
+}
+
+model Company {
+  id                     String               @id @default(uuid())
+  legalName              String
+  tradeName              String?
+  documentNumber         String               @unique
+  type                   CompanyType
+  isActive               Boolean              @default(true)
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  users                  User[]
+  franchises             Franchise[]
+  ordersAsCustomer       Order[]              @relation("OrderCustomerCompany")
+  orderParticipations    OrderParticipation[] @relation("OrderParticipationCompany")
+  issuedReceiptDocuments ReceiptDocument[]    @relation("ReceiptDocumentIssuerCompany")
+  supplierOffers         SupplierOffer[]
+  supplierRequests       SupplyRequest[]      @relation("SupplyRequestSupplierCompany")
+  producerRequests       SupplyRequest[]      @relation("SupplyRequestProducerCompany")
+  logisticsTrips         Trip[]               @relation("TripLogisticsCompany")
+  producerProfile        ProducerProfile?
+  technicalVisitsAsTechnical TechnicalVisit[] @relation("TechnicalVisitTechnicalCompany")
+  technicalVisitsAsProducer  TechnicalVisit[] @relation("TechnicalVisitProducerCompany")
+  contractsAsSupplier    Contract[]           @relation("ContractSupplierCompany")
+  contractsAsProducer    Contract[]           @relation("ContractProducerCompany")
+  ownedDivergences       Divergence[]         @relation("DivergenceOwnerCompany")
+  organizationRoles      OrganizationRole[]
+  operationalEvents      OperationalEvent[]   @relation("OperationalEventOrganization")
+  eventEvidences         EventEvidence[]      @relation("EventEvidenceOrganization")
+  financialSettlements   FinancialSettlement[]
+  beneficiaryCommissions FinancialCommission[] @relation("FinancialCommissionBeneficiary")
+}
+
+model Product {
+  id                 String             @id @default(uuid())
+  name               String
+  sku                String             @unique
+  unit               String
+  isActive           Boolean            @default(true)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  prices             Price[]
+  orderItems         OrderItem[]
+  receiptItems       ReceiptItem[]
+  pickingItems       PickingItem[]
+  inventoryBalances  InventoryBalance[]
+  inventoryMovements InventoryMovement[]
+  supplierOffers     SupplierOffer[]
+}
+
+model User {
+  id           String       @id @default(uuid())
+  companyId    String?
+  company      Company?     @relation(fields: [companyId], references: [id])
+  fullName     String
+  email        String       @unique
+  passwordHash String
+  role         UserRole
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  auditEvents  AuditEvent[] @relation("AuditEventActor")
+  inventoryMovements InventoryMovement[]
+  createdContracts    Contract[]   @relation("ContractCreatedByUser")
+  reportedDivergences Divergence[] @relation("DivergenceReporterUser")
+  requestedApprovals  Approval[]   @relation("ApprovalRequestedBy")
+  decidedApprovals    Approval[]   @relation("ApprovalDecidedBy")
+  organizationRoleAssignments UserOrganizationRole[]
+  triggeredOperationalEvents  OperationalEvent[] @relation("OperationalEventTriggeredBy")
+}
+
+model OrganizationRole {
+  id          String               @id @default(uuid())
+  companyId   String
+  code        String
+  name        String
+  description String?
+  isSystem    Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  company     Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  userAssignments UserOrganizationRole[]
+
+  @@unique([companyId, code])
+  @@index([companyId, createdAt])
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  name        String
+  description String?
+  module      String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  id                 String           @id @default(uuid())
+  organizationRoleId String
+  permissionId       String
+  createdAt          DateTime         @default(now())
+  organizationRole   OrganizationRole @relation(fields: [organizationRoleId], references: [id], onDelete: Cascade)
+  permission         Permission       @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationRoleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserOrganizationRole {
+  id                 String           @id @default(uuid())
+  userId             String
+  organizationRoleId String
+  assignedAt         DateTime         @default(now())
+  user               User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationRole   OrganizationRole @relation(fields: [organizationRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationRoleId])
+  @@index([organizationRoleId])
+}
+
+model Franchise {
+  id                   String               @id @default(uuid())
+  code                 String               @unique
+  name                 String
+  companyId            String
+  company              Company              @relation(fields: [companyId], references: [id])
+  active               Boolean              @default(true)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  territoryAssignments TerritoryAssignment[]
+  orders               Order[]
+  prices               Price[]
+  orderParticipations  OrderParticipation[] @relation("OrderParticipationFranchise")
+  receipts             Receipt[]
+  receiptDocuments     ReceiptDocument[]
+  pickings             Picking[]
+  dispatches           Dispatch[]
+  withdrawals          Withdrawal[]
+  inventoryBalances    InventoryBalance[]
+  inventoryMovements   InventoryMovement[]
+  supplierOffers       SupplierOffer[]
+  supplyRequests       SupplyRequest[] @relation("SupplyRequestTargetFranchise")
+  producerProfiles     ProducerProfile[]
+  technicalVisits      TechnicalVisit[]
+  contracts            Contract[]
+}
+
+model Territory {
+  id           String     @id @default(uuid())
+  code         String     @unique
+  name         String
+  state        String
+  city         String
+  zipCodeStart String
+  zipCodeEnd   String
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  assignments  TerritoryAssignment[]
+  orders       Order[]
+  prices       Price[]
+  supplierOffers SupplierOffer[]
+  supplyRequests SupplyRequest[]
+  producerProfiles ProducerProfile[]
+  technicalVisits  TechnicalVisit[]
+}
+
+model TerritoryAssignment {
+  id          String    @id @default(uuid())
+  territoryId String
+  franchiseId String
+  priority    Int       @default(1)
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  territory   Territory @relation(fields: [territoryId], references: [id])
+  franchise   Franchise @relation(fields: [franchiseId], references: [id])
+
+  @@unique([territoryId, franchiseId])
+  @@index([territoryId, active, priority])
+  @@index([franchiseId, active])
+}
+
+model Order {
+  id                String       @id @default(uuid())
+  orderNumber       String       @unique
+  channel           SalesChannel
+  status            OrderStatus  @default(CREATED)
+  customerCompanyId String?
+  customerCompany   Company?     @relation("OrderCustomerCompany", fields: [customerCompanyId], references: [id])
+  territoryId       String
+  territory         Territory    @relation(fields: [territoryId], references: [id])
+  franchiseId       String
+  franchise         Franchise    @relation(fields: [franchiseId], references: [id])
+  customerZipCode   String?
+  subtotalAmount    Decimal      @db.Decimal(14, 2)
+  discountAmount    Decimal      @default(0) @db.Decimal(14, 2)
+  freightAmount     Decimal      @default(0) @db.Decimal(14, 2)
+  totalAmount       Decimal      @db.Decimal(14, 2)
+  currency          CurrencyCode @default(BRL)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  items             OrderItem[]
+  participations    OrderParticipation[]
+  pickings          Picking[]
+  dispatches        Dispatch[]
+  withdrawals       Withdrawal[]
+  supplyRequests    SupplyRequest[]
+  settlements       FinancialSettlement[]
+
+  @@index([territoryId, franchiseId])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  productId   String
+  quantity    Decimal  @db.Decimal(14, 3)
+  unitPrice   Decimal  @db.Decimal(14, 2)
+  totalAmount Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+  pickingItems PickingItem[]
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Price {
+  id         String       @id @default(uuid())
+  productId  String
+  product    Product      @relation(fields: [productId], references: [id])
+  channel    SalesChannel
+  territoryId String?
+  territory  Territory?   @relation(fields: [territoryId], references: [id])
+  franchiseId String?
+  franchise  Franchise?   @relation(fields: [franchiseId], references: [id])
+  amount     Decimal      @db.Decimal(14, 2)
+  currency   CurrencyCode @default(BRL)
+  startsAt   DateTime
+  endsAt     DateTime?
+  isActive   Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([productId, channel, isActive, startsAt])
+  @@index([territoryId, franchiseId])
+}
+
+model OrderParticipation {
+  id          String            @id @default(uuid())
+  orderId      String
+  role        ParticipationRole
+  companyId   String?
+  franchiseId String?
+  percentage  Decimal           @db.Decimal(8, 4)
+  amount      Decimal           @db.Decimal(14, 2)
+  createdAt   DateTime          @default(now())
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  company     Company?          @relation("OrderParticipationCompany", fields: [companyId], references: [id])
+  franchise   Franchise?        @relation("OrderParticipationFranchise", fields: [franchiseId], references: [id])
+
+  @@index([orderId, role])
+}
+
+model ReceiptDocument {
+  id              String          @id @default(uuid())
+  documentNumber  String          @unique
+  franchiseId     String
+  issuerCompanyId String?
+  status          DocumentStatus  @default(PENDING)
+  payload         Json?
+  validatedAt     DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  franchise       Franchise       @relation(fields: [franchiseId], references: [id])
+  issuerCompany   Company?        @relation("ReceiptDocumentIssuerCompany", fields: [issuerCompanyId], references: [id])
+  receipts        Receipt[]
+  movements       InventoryMovement[]
+}
+
+model Receipt {
+  id          String        @id @default(uuid())
+  franchiseId String
+  documentId  String        @unique
+  status      ReceiptStatus @default(PENDING)
+  validatedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  franchise   Franchise     @relation(fields: [franchiseId], references: [id])
+  document    ReceiptDocument @relation(fields: [documentId], references: [id])
+  items       ReceiptItem[]
+}
+
+model ReceiptItem {
+  id          String   @id @default(uuid())
+  receiptId   String
+  productId   String
+  quantity    Decimal  @db.Decimal(14, 3)
+  unitCost    Decimal  @db.Decimal(14, 2)
+  totalCost   Decimal  @db.Decimal(14, 2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  receipt     Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@index([receiptId])
+  @@index([productId])
+}
+
+model Picking {
+  id          String       @id @default(uuid())
+  orderId     String       @unique
+  franchiseId String
+  status      PickingStatus @default(CREATED)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  order       Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  franchise   Franchise     @relation(fields: [franchiseId], references: [id])
+  items       PickingItem[]
+}
+
+model PickingItem {
+  id          String   @id @default(uuid())
+  pickingId   String
+  orderItemId String?
+  productId   String
+  quantity    Decimal  @db.Decimal(14, 3)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  picking     Picking  @relation(fields: [pickingId], references: [id], onDelete: Cascade)
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id])
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@index([pickingId])
+  @@index([productId])
+}
+
+model Dispatch {
+  id             String         @id @default(uuid())
+  orderId        String         @unique
+  franchiseId    String
+  routeCode      String
+  responsibleName String
+  plannedAt      DateTime
+  dispatchedAt   DateTime?
+  deliveredAt    DateTime?
+  grossWeightKg  Decimal        @db.Decimal(14, 3)
+  netWeightKg    Decimal        @db.Decimal(14, 3)
+  status         DispatchStatus @default(DISPATCHED)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  franchise      Franchise      @relation(fields: [franchiseId], references: [id])
+  trip           Trip?
+}
+
+model Withdrawal {
+  id              String           @id @default(uuid())
+  orderId         String           @unique
+  franchiseId     String
+  pickupCode      String           @unique
+  responsibleName String
+  scheduledAt     DateTime
+  withdrawnAt     DateTime?
+  status          WithdrawalStatus @default(READY)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  franchise       Franchise        @relation(fields: [franchiseId], references: [id])
+}
+
+model InventoryBalance {
+  id           String   @id @default(uuid())
+  franchiseId  String
+  productId    String
+  availableQty Decimal  @default(0) @db.Decimal(14, 3)
+  reservedQty  Decimal  @default(0) @db.Decimal(14, 3)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  franchise    Franchise @relation(fields: [franchiseId], references: [id])
+  product      Product   @relation(fields: [productId], references: [id])
+
+  @@unique([franchiseId, productId])
+  @@index([franchiseId])
+}
+
+model InventoryMovement {
+  id              String               @id @default(uuid())
+  franchiseId     String
+  productId       String
+  movementType    InventoryMovementType
+  quantity        Decimal              @db.Decimal(14, 3)
+  referenceType   String
+  referenceId     String
+  documentId      String?
+  routeCode       String?
+  responsibleName String?
+  occurredAt      DateTime             @default(now())
+  actorUserId     String?
+  createdAt       DateTime             @default(now())
+  franchise       Franchise            @relation(fields: [franchiseId], references: [id])
+  product         Product              @relation(fields: [productId], references: [id])
+  document        ReceiptDocument?     @relation(fields: [documentId], references: [id])
+  actorUser       User?                @relation(fields: [actorUserId], references: [id])
+
+  @@index([franchiseId, createdAt])
+  @@index([productId, createdAt])
+  @@index([referenceType, referenceId])
+}
+
+model SupplierOffer {
+  id           String    @id @default(uuid())
+  companyId    String
+  productId    String
+  territoryId  String?
+  franchiseId  String?
+  availableQty Decimal   @db.Decimal(14, 3)
+  unitPrice    Decimal   @db.Decimal(14, 2)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  company      Company   @relation(fields: [companyId], references: [id])
+  product      Product   @relation(fields: [productId], references: [id])
+  territory    Territory? @relation(fields: [territoryId], references: [id])
+  franchise    Franchise? @relation(fields: [franchiseId], references: [id])
+
+  @@index([companyId, isActive])
+  @@index([productId, territoryId, franchiseId])
+}
+
+model SupplyRequest {
+  id                String            @id @default(uuid())
+  orderId           String
+  territoryId       String
+  targetFranchiseId String
+  originType        SupplyOriginType
+  supplierCompanyId String?
+  producerCompanyId String?
+  status            SupplyRequestStatus @default(REQUESTED)
+  notes             String?
+  requestedAt       DateTime          @default(now())
+  respondedAt       DateTime?
+  fulfilledAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  order             Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  territory         Territory         @relation(fields: [territoryId], references: [id])
+  targetFranchise   Franchise         @relation("SupplyRequestTargetFranchise", fields: [targetFranchiseId], references: [id])
+  supplierCompany   Company?          @relation("SupplyRequestSupplierCompany", fields: [supplierCompanyId], references: [id])
+  producerCompany   Company?          @relation("SupplyRequestProducerCompany", fields: [producerCompanyId], references: [id])
+
+  @@index([orderId, status])
+  @@index([targetFranchiseId, status])
+}
+
+model Trip {
+  id                 String    @id @default(uuid())
+  dispatchId         String    @unique
+  logisticsCompanyId String
+  routeCode          String
+  vehiclePlate       String
+  driverName         String
+  status             TripStatus @default(PLANNED)
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  dispatch           Dispatch  @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  logisticsCompany   Company   @relation("TripLogisticsCompany", fields: [logisticsCompanyId], references: [id])
+  trackingEvents     TrackingEvent[]
+
+  @@index([logisticsCompanyId, status])
+}
+
+model TrackingEvent {
+  id         String           @id @default(uuid())
+  tripId     String
+  eventType  TrackingEventType
+  latitude   Decimal?         @db.Decimal(11, 7)
+  longitude  Decimal?         @db.Decimal(11, 7)
+  note       String?
+  occurredAt DateTime         @default(now())
+  createdAt  DateTime         @default(now())
+  trip       Trip             @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, occurredAt])
+}
+
+model ProducerProfile {
+  id                 String              @id @default(uuid())
+  companyId          String              @unique
+  preferredTerritoryId String?
+  primaryFranchiseId String?
+  externalCode       String?
+  status             ProducerProfileStatus @default(ACTIVE)
+  notes              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  company            Company             @relation(fields: [companyId], references: [id])
+  preferredTerritory Territory?          @relation(fields: [preferredTerritoryId], references: [id])
+  primaryFranchise   Franchise?          @relation(fields: [primaryFranchiseId], references: [id])
+
+  @@index([preferredTerritoryId])
+  @@index([primaryFranchiseId])
+}
+
+model TechnicalVisit {
+  id                String             @id @default(uuid())
+  technicalCompanyId String
+  producerCompanyId String
+  franchiseId       String?
+  territoryId       String?
+  status            TechnicalVisitStatus @default(SCHEDULED)
+  scheduledAt       DateTime
+  startedAt         DateTime?
+  completedAt       DateTime?
+  summary           String?
+  checklist         Json?
+  evidence          Json?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  technicalCompany  Company            @relation("TechnicalVisitTechnicalCompany", fields: [technicalCompanyId], references: [id])
+  producerCompany   Company            @relation("TechnicalVisitProducerCompany", fields: [producerCompanyId], references: [id])
+  franchise         Franchise?         @relation(fields: [franchiseId], references: [id])
+  territory         Territory?         @relation(fields: [territoryId], references: [id])
+  divergences       Divergence[]
+  approvals         Approval[]         @relation("ApprovalTechnicalVisit")
+
+  @@index([technicalCompanyId, status])
+  @@index([producerCompanyId, status])
+}
+
+model Contract {
+  id                String         @id @default(uuid())
+  contractNumber    String         @unique
+  type              ContractType
+  status            ContractStatus @default(DRAFT)
+  franchiseId       String
+  supplierCompanyId String?
+  producerCompanyId String?
+  createdByUserId   String?
+  startDate         DateTime
+  endDate           DateTime?
+  valueAmount       Decimal?       @db.Decimal(14, 2)
+  currency          CurrencyCode?  @default(BRL)
+  terms             Json?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  franchise         Franchise      @relation(fields: [franchiseId], references: [id])
+  supplierCompany   Company?       @relation("ContractSupplierCompany", fields: [supplierCompanyId], references: [id])
+  producerCompany   Company?       @relation("ContractProducerCompany", fields: [producerCompanyId], references: [id])
+  createdByUser     User?          @relation("ContractCreatedByUser", fields: [createdByUserId], references: [id])
+  divergences       Divergence[]   @relation("DivergenceContract")
+  approvals         Approval[]     @relation("ApprovalContract")
+
+  @@index([franchiseId, status])
+  @@index([supplierCompanyId, producerCompanyId])
+}
+
+model Divergence {
+  id             String             @id @default(uuid())
+  code           String             @unique
+  entityType     String
+  entityId       String
+  severity       DivergenceSeverity
+  status         DivergenceStatus   @default(OPEN)
+  description    String
+  reporterUserId String?
+  ownerCompanyId String?
+  contractId     String?
+  technicalVisitId String?
+  detectedAt     DateTime           @default(now())
+  resolvedAt     DateTime?
+  resolutionNotes String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  reporterUser   User?              @relation("DivergenceReporterUser", fields: [reporterUserId], references: [id])
+  ownerCompany   Company?           @relation("DivergenceOwnerCompany", fields: [ownerCompanyId], references: [id])
+  contract       Contract?          @relation("DivergenceContract", fields: [contractId], references: [id])
+  technicalVisit TechnicalVisit?    @relation(fields: [technicalVisitId], references: [id])
+  approvals      Approval[]         @relation("ApprovalDivergence")
+
+  @@index([status, severity, detectedAt])
+  @@index([entityType, entityId])
+}
+
+model Approval {
+  id              String             @id @default(uuid())
+  entityType      ApprovalEntityType
+  entityId        String
+  status          ApprovalStatus     @default(PENDING)
+  contractId      String?
+  divergenceId    String?
+  technicalVisitId String?
+  requestedByUserId String?
+  decidedByUserId String?
+  requestedAt     DateTime           @default(now())
+  decidedAt       DateTime?
+  comments        String?
+  payload         Json?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  contract        Contract?          @relation("ApprovalContract", fields: [contractId], references: [id])
+  divergence      Divergence?        @relation("ApprovalDivergence", fields: [divergenceId], references: [id])
+  technicalVisit  TechnicalVisit?    @relation("ApprovalTechnicalVisit", fields: [technicalVisitId], references: [id])
+  requestedByUser User?              @relation("ApprovalRequestedBy", fields: [requestedByUserId], references: [id])
+  decidedByUser   User?              @relation("ApprovalDecidedBy", fields: [decidedByUserId], references: [id])
+
+  @@index([entityType, entityId, status])
+  @@index([requestedByUserId, decidedByUserId])
+}
+
+model OperationalEvent {
+  id               String                @id @default(uuid())
+  organizationId   String
+  aggregateType    String
+  aggregateId      String
+  eventType        String
+  previousState    String?
+  nextState        String?
+  triggeredByUserId String?
+  riskLevel        OperationalRiskLevel
+  evidenceRequired Boolean               @default(false)
+  status           OperationalEventStatus @default(RECORDED)
+  payload          Json?
+  occurredAt       DateTime              @default(now())
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  organization     Company               @relation("OperationalEventOrganization", fields: [organizationId], references: [id])
+  triggeredByUser  User?                 @relation("OperationalEventTriggeredBy", fields: [triggeredByUserId], references: [id])
+  evidences        EventEvidence[]
+  settlements      FinancialSettlement[]
+
+  @@index([organizationId, occurredAt])
+  @@index([aggregateType, aggregateId, occurredAt])
+  @@index([status, riskLevel])
+}
+
+model EventEvidence {
+  id             String         @id @default(uuid())
+  organizationId String
+  eventId        String
+  evidenceType   EvidenceType
+  fileUrl        String?
+  gpsLat         Decimal?       @db.Decimal(11, 7)
+  gpsLng         Decimal?       @db.Decimal(11, 7)
+  deviceId       String?
+  metadata       Json?
+  capturedAt     DateTime
+  hash           String
+  createdAt      DateTime       @default(now())
+  organization   Company        @relation("EventEvidenceOrganization", fields: [organizationId], references: [id])
+  event          OperationalEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, capturedAt])
+  @@index([organizationId, createdAt])
+}
+
+model FinancialSettlement {
+  id               String            @id @default(uuid())
+  organizationId   String
+  eventId          String?
+  orderId          String?
+  grossAmount      Decimal           @db.Decimal(14, 2)
+  retainedAmount   Decimal           @default(0) @db.Decimal(14, 2)
+  releasedAmount   Decimal           @default(0) @db.Decimal(14, 2)
+  settlementStatus SettlementStatus  @default(PENDING)
+  releasedAt       DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  organization     Company           @relation(fields: [organizationId], references: [id])
+  event            OperationalEvent? @relation(fields: [eventId], references: [id])
+  order            Order?            @relation(fields: [orderId], references: [id])
+  commissions      FinancialCommission[]
+
+  @@index([organizationId, createdAt])
+  @@index([eventId, settlementStatus])
+  @@index([orderId, settlementStatus])
+}
+
+model FinancialCommission {
+  id                   String           @id @default(uuid())
+  organizationId       String
+  settlementId         String
+  beneficiaryCompanyId String
+  commissionType       String
+  percentage           Decimal          @db.Decimal(8, 4)
+  amount               Decimal          @db.Decimal(14, 2)
+  status               CommissionStatus @default(PENDING)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  settlement           FinancialSettlement @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  beneficiaryCompany   Company          @relation("FinancialCommissionBeneficiary", fields: [beneficiaryCompanyId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([settlementId, status])
+  @@index([beneficiaryCompanyId, status])
+}
+
+model LedgerEvent {
+  id           String   @id @default(uuid())
+  entityType   String
+  entityId     String
+  eventType    String
+  previousHash String?
+  hash         String
+  createdAt    DateTime @default(now())
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  payload     Json?
+  actorUserId String?
+  actorUser   User?    @relation("AuditEventActor", fields: [actorUserId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}

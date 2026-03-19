@@ -1,0 +1,12 @@
+{
+    "name":  "@ciclo-plus/contracts",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "node --max-old-space-size=2048 ../../node_modules/typescript/bin/tsc -p tsconfig.json --watch",
+                    "build":  "node --max-old-space-size=2048 ../../node_modules/typescript/bin/tsc -p tsconfig.json",
+                    "lint":  "node --max-old-space-size=2048 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+                    "test":  "pnpm run lint"
+                },
+    "main":  "dist/index.js",
+    "types":  "dist/index.d.ts"
+}

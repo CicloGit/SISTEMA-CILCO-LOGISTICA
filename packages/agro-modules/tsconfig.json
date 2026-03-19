@@ -1,0 +1,20 @@
+{
+    "extends":  "../../tsconfig.base.json",
+    "compilerOptions":  {
+                            "module":  "CommonJS",
+                            "outDir":  "dist",
+                            "declaration":  true,
+                            "sourceMap":  false,
+                            "types":  [
+                                          "node"
+                                      ]
+                        },
+    "include":  [
+                    "src/**/*.ts",
+                    "core/**/*.ts"
+                ],
+    "exclude":  [
+                    "dist",
+                    "**/*.spec.ts"
+                ]
+}

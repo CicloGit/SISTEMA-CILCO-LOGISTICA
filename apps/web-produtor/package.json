@@ -1,0 +1,14 @@
+{
+    "name":  "@ciclo-plus/web-produtor",
+    "private":  true,
+    "scripts":  {
+                    "dev":  "pnpm run build \u0026\u0026 pnpm run start",
+                    "build":  "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json",
+                    "start":  "node dist/server.js",
+                    "lint":  "node --max-old-space-size=1024 ../../node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+                    "test":  "pnpm run lint"
+                },
+    "dependencies":  {
+                         "@ciclo-plus/ui":  "workspace:*"
+                     }
+}
